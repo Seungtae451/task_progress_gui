@@ -1,0 +1,5 @@
+# Exact versions, Python 3.12, Linux x86_64. The same wheels are in wheels/ so setup.sh installs them offline.
+numpy==2.5.5
+av==19.1.0
+pyarrow==26.0.1
+pillow==13.0.0
