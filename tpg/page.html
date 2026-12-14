@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>Task Progress</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0d1117;--panel:#141922;--panel2:#1a212c;--line:#252d3a;--text:#e7ebf1;--mute:#8793a6;--acc:#5b9dff;
+--ok:#3fb68b;--warn:#e5a93d;--bad:#ef6a6a;--r:10px;color-scheme:dark;
+--s1:#5b9dff;--s2:#e76624;--s3:#b07cf0;--s4:#3fb68b;--grid:#222a36;--axis:#3a4557;--truth:#c9d3e3}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;transition:.12s}
+button:hover:not(:disabled){border-color:#3a475a;background:#212a37}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--acc);border-color:var(--acc);color:#06101f;font-weight:600}
+button.primary:hover:not(:disabled){background:#7ab0ff;border-color:#7ab0ff}
+button.danger{border-color:#5a2c2c;color:#f3b0b0}
+button.on{background:#233654;border-color:var(--acc);color:#cfe1ff}
+button.okb.on{background:#173a2e;border-color:var(--ok);color:#a6ecd0}
+button.badb.on{background:#3d1d1d;border-color:var(--bad);color:#f6c0c0}
+button.sm{padding:3px 8px;font-size:12px}
+input,select,textarea{background:#0f141b;border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=checkbox]{accent-color:var(--acc)}
+.mono,td.n,th.n{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+#app{display:grid;grid-template-rows:50px 1fr;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:15px;margin:0 6px 0 0;white-space:nowrap}
+header h1 b{color:var(--acc)}
+#dspath{flex:1;max-width:520px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:99px;color:var(--mute);font-size:12px;white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--mute);flex:none}
+.pill.ok i{background:var(--ok)}.pill.run i{background:var(--acc);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.3}}
+#toast{margin-left:auto;color:var(--mute);font-size:13px;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast.err{color:var(--bad)}#toast.good{color:var(--ok)}
+main{display:grid;grid-template-columns:250px minmax(0,1fr) 380px;min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);min-height:0;display:flex;flex-direction:column}
+#right{border-right:0;border-left:1px solid var(--line);overflow:auto}
+.h{padding:12px 14px 6px;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.filters{display:flex;gap:4px;padding:0 10px 8px;flex-wrap:wrap}
+#eps{overflow:auto;padding:0 8px 12px;flex:1}
+.ep{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;padding:5px 9px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.ep:hover{background:var(--panel2)}.ep.on{background:#1d2a41;border-color:#2c4a7a}
+.ep .n{font-weight:600;font-size:13px}
+.ep .d{font-size:11px;color:var(--mute)}
+.tag{font-size:11px;padding:0 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.tag.ok{border-color:#24624c;color:#9fe0c6}.tag.bad{border-color:#6b2f2f;color:#f3b0b0}
+.tag.val{border-color:#5a4a20;color:#ecd08f}.tag.run{border-color:var(--acc);color:#cfe1ff}
+#center{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 16px;gap:10px;overflow:auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3 .sub{font-weight:400;color:var(--mute);font-size:12px}
+#vidwrap{background:#000;border-radius:var(--r);overflow:hidden;display:flex;justify-content:center;align-items:center;min-height:200px;max-height:46vh}
+video{max-width:100%;max-height:46vh;display:block}
+#chart{width:100%;height:240px;display:block;cursor:crosshair}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;padding:10px 12px 0;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+.tabs button{border-radius:8px 8px 0 0;border-bottom:0;padding:6px 12px}
+.tabs button.on{background:var(--bg);color:var(--text);border-color:var(--line)}
+.pane{padding:10px 14px 18px;display:flex;flex-direction:column;gap:10px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.f>input,.f>select,.f>textarea{color:var(--text);font-size:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.cb{display:flex;align-items:center;gap:6px;font-size:13px}
+.note{font-size:12px;color:var(--mute);line-height:1.55}
+.note b{color:var(--text);font-weight:600}
+.sep{border:0;border-top:1px solid var(--line);margin:4px 0}
+.big{display:flex;gap:6px}.big button{flex:1;padding:8px 0;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
+.job{display:grid;grid-template-columns:1fr auto;gap:1px 8px;padding:6px 9px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.job:hover{background:var(--panel2)}.job.on{background:#1d2a41;border-color:#2c4a7a}
+.job .n{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job .t{font-size:11px;color:var(--mute);grid-column:1/-1}
+.prog{height:6px;background:#0f141b;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+pre.log{margin:0;max-height:260px;overflow:auto;background:#0b0f15;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;color:#b9c6da;white-space:pre-wrap;word-break:break-all}
+#loss{width:100%;height:170px;display:block}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.stat .k{font-size:11px;color:var(--mute)}.stat .v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:#c9d3e3}
+</style></head>
+<body><div id="app">
+<header>
+  <h1><b>Task</b> Progress</h1>
+  <input id="dspath" placeholder="LeRobot 데이터셋 폴더 경로 (meta/info.json 이 있는 곳)" spellcheck="false">
+  <button id="loadbtn" class="primary">불러오기</button>
+  <span class="pill" id="gpupill"><i></i><span id="gputxt">GPU</span></span>
+  <span class="pill" id="jobpill" hidden><i></i><span id="jobtxt"></span></span>
+  <span id="toast"></span>
+</header>
+<main>
+  <aside>
+    <div class="h"><span>에피소드</span><span id="epcount" class="mono"></span></div>
+    <div class="filters" id="filters">
+      <button class="sm on" data-f="all">전체</button><button class="sm" data-f="none">라벨 없음</button>
+      <button class="sm" data-f="ok">성공</button><button class="sm" data-f="bad">실패</button><button class="sm" data-f="val">검증</button>
+    </div>
+    <div id="eps"><div class="empty">데이터셋을 불러오세요</div></div>
+  </aside>
+  <section id="center">
+    <div id="noep" class="empty">왼쪽에서 에피소드를 고르세요.<br><br>
+      <span class="note"><kbd>Space</kbd> 재생 · <kbd>←</kbd><kbd>→</kbd> 한 프레임 · <kbd>↑</kbd><kbd>↓</kbd> 이전/다음 에피소드 ·
+      <kbd>1</kbd> 성공 · <kbd>2</kbd> 실패 · <kbd>0</kbd> 라벨 지우기</span></div>
+    <div id="epview" hidden>
+      <div class="card" style="padding:8px">
+        <div class="row" style="margin:0 4px 8px">
+          <b id="eptitle"></b><span id="eptask" class="note"></span>
+          <span style="margin-left:auto" class="row"><select id="camsel" title="카메라"></select>
+          <span class="mono" id="tnow">0.00 s</span></span>
+        </div>
+        <div id="vidwrap"><video id="vid" muted playsinline preload="auto"></video></div>
+      </div>
+      <div class="card">
+        <h3>진행도 <span class="sub">회색 = 라벨로 계산한 정답, 색 = 모델 예측 (차트를 누르면 그 시점으로 이동)</span></h3>
+        <canvas id="chart"></canvas>
+        <div class="legend" id="legend"></div>
+        <div class="row" style="margin-top:8px">
+          <select id="predsel" style="flex:1;max-width:100%"></select>
+        </div>
+        <div class="note" id="predinfo" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </section>
+  <aside id="right">
+    <div class="tabs" id="tabs">
+      <button class="on" data-t="label">라벨</button><button data-t="predict">예측</button>
+      <button data-t="train">학습</button><button data-t="jobs">작업</button>
+    </div>
+    <!-- 라벨 -->
+    <div class="pane" id="t-label">
+      <div class="card">
+        <h3>이 에피소드 <span class="sub" id="labelep"></span></h3>
+        <div class="big">
+          <button id="b-ok" class="okb" title="1">성공</button><button id="b-bad" class="badb" title="2">실패</button>
+          <button id="b-none" title="0">모름</button>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <label class="f">최종 진행도 % <input id="finalp" type="number" min="0" max="100" step="5" placeholder="성공=100"></label>
+          <label class="f">메모 <input id="note" placeholder="(선택)"></label>
+        </div>
+        <div class="note" style="margin-top:6px">실패한 에피소드는 <b>어디까지 했는지</b>를 최종 진행도로 적으세요 (예: 집기까지 했으면 50).
+          성공이면 100 으로 봅니다.</div>
+      </div>
+      <div class="card">
+        <h3>한 번에 표시</h3>
+        <div class="row">
+          <button id="bulkok" class="sm">라벨 없는 에피소드 모두 성공</button>
+          <button id="importsucc" class="sm" hidden>데이터의 성공 컬럼 가져오기</button>
+        </div>
+        <div class="note" style="margin-top:6px">텔레오퍼레이션 데모처럼 대부분 성공인 데이터는 먼저 모두 성공으로 표시하고, 실패만 골라 고치면 빠릅니다.</div>
+      </div>
+      <div class="card">
+        <h3>작업 정의 <span class="sub">프롬프트와 학습에 쓰임</span></h3>
+        <label class="f">작업 설명 (비우면 데이터셋의 task 문장)<input id="task" placeholder=""></label>
+        <label class="f" style="margin-top:6px">단계 목록 (선택, 한 줄에 하나)<textarea id="steps" rows="3" placeholder="reach&#10;grasp&#10;place"></textarea></label>
+        <div class="grid3" style="margin-top:6px">
+          <label class="f">카메라<select id="cam"></select></label>
+          <label class="f">검증 비율<input id="valfrac" type="number" min="0" max="0.9" step="0.05"></label>
+          <label class="f">분할 seed<input id="seed" type="number" step="1"></label>
+        </div>
+        <div class="row" style="margin-top:8px"><button id="savesettings" class="sm primary">저장</button><span class="note" id="splitinfo"></span></div>
+      </div>
+      <div class="note"><b>정답 진행도 계산</b>: subtask_labeling_gui 로 단계 라벨을 단 에피소드는
+        (끝낸 단계 수 + 지금 단계 안에서 지난 시간 비율) ÷ 단계 수, 아니면 지난 시간 ÷ 전체 길이.
+        여기에 최종 진행도(성공 100)를 곱합니다. 성공 판정은 성공 에피소드가 진행도 95 %에 닿은 뒤부터 참입니다.</div>
+    </div>
+    <!-- 예측 -->
+    <div class="pane" id="t-predict" hidden>
+      <div class="card">
+        <h3>모델</h3>
+        <label class="f">기본 모델 (models/ 폴더)<select id="p-model"></select></label>
+        <label class="f" style="margin-top:6px">LoRA 어댑터<select id="p-adapter"></select></label>
+        <div class="grid3" style="margin-top:6px">
+          <label class="f">프레임 수<input id="p-frames" type="number" min="2" max="64" value="12"></label>
+          <label class="f">이미지 크기<input id="p-side" type="number" min="128" max="1024" step="32" value="448"></label>
+          <label class="f">방식<select id="p-mode"><option value="full">전체 영상 1회</option><option value="online">실시간(누적)</option></select></label>
+        </div>
+        <div class="grid2" style="margin-top:6px">
+          <label class="f" id="p-pointsw" hidden>실시간 지점 수<input id="p-points" type="number" min="2" max="50" value="8"></label>
+          <label class="cb"><input type="checkbox" id="p-4bit"> 4-bit 로 올리기 (메모리 절약)</label>
+        </div>
+        <div class="note" style="margin-top:6px"><b>전체 영상 1회</b>: 에피소드 전체에서 고른 프레임을 한 번에 보고 프레임마다 진행도를 답합니다.
+          <b>실시간(누적)</b>: 로봇이 일하는 중처럼 그 시점까지의 프레임만 보고 여러 번 묻습니다 (지점 수만큼 느림).</div>
+      </div>
+      <div class="card">
+        <h3>실행</h3>
+        <div class="row">
+          <button id="p-this" class="primary">이 에피소드 예측</button>
+          <button id="p-val">검증 세트 평가</button>
+          <button id="p-all">전체 예측</button>
+        </div>
+        <div class="note" style="margin-top:6px">모델을 올리는 데 수십 초가 걸립니다. 여러 에피소드는 한 작업으로 묶어서 돌리세요.
+          결과와 정확도는 <b>작업</b> 탭에 쌓이고, 차트에 겹쳐 보입니다.</div>
+      </div>
+    </div>
+    <!-- 학습 -->
+    <div class="pane" id="t-train" hidden>
+      <div class="card">
+        <h3>LoRA 파인튜닝 <span class="sub" id="trainavail"></span></h3>
+        <label class="f">기본 모델<select id="tr-model"></select></label>
+        <label class="f" style="margin-top:6px">어댑터 이름<input id="tr-name" placeholder="자동"></label>
+        <div class="grid3" style="margin-top:6px">
+          <label class="f">에폭<input id="tr-epochs" type="number" min="1" max="100" value="3"></label>
+          <label class="f">에피소드당 창<input id="tr-windows" type="number" min="1" max="64" value="4"></label>
+          <label class="f">프레임 수<input id="tr-frames" type="number" min="2" max="32" value="8"></label>
+          <label class="f">이미지 크기<input id="tr-side" type="number" min="128" max="1024" step="32" value="448"></label>
+          <label class="f">학습률<input id="tr-lr" value="1e-4"></label>
+          <label class="f">grad accum<input id="tr-accum" type="number" min="1" max="256" value="8"></label>
+          <label class="f">LoRA r<input id="tr-r" type="number" min="1" max="256" value="16"></label>
+          <label class="f">LoRA alpha<input id="tr-alpha" type="number" min="1" max="512" value="32"></label>
+          <label class="f">검증 주기(step)<input id="tr-valevery" type="number" min="1" value="25"></label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label class="cb"><input type="checkbox" id="tr-4bit"> QLoRA (4-bit)</label>
+          <label class="cb"><input type="checkbox" id="tr-overwrite"> 같은 이름 덮어쓰기</label>
+        </div>
+        <div class="row" style="margin-top:8px"><button id="tr-start" class="primary">학습 시작</button></div>
+        <div class="note" style="margin-top:8px"><b>창</b>: 에피소드 하나에서 "처음부터 임의 시점까지"를 여러 번 잘라 예시로 씁니다 (일부는 끝까지).
+          <b>RTX PRO 6000 (96 GB)</b>: 27B 는 bf16 LoRA 가 들어가고, 9B 이하는 여유롭습니다. 메모리가 부족하면 QLoRA 를 켜거나 프레임 수·이미지 크기를 줄이세요.</div>
+      </div>
+      <div class="card">
+        <h3>어댑터</h3>
+        <div id="adapters" class="note">아직 없습니다.</div>
+      </div>
+    </div>
+    <!-- 작업 -->
+    <div class="pane" id="t-jobs" hidden>
+      <div class="card" style="padding:8px">
+        <div id="jobs" class="note">작업이 없습니다.</div>
+      </div>
+      <div class="card" id="jobdetail" hidden>
+        <h3><span id="jd-title"></span><span class="tag" id="jd-state"></span>
+          <span style="margin-left:auto" class="row"><button class="sm danger" id="jd-stop">중지</button><button class="sm" id="jd-del">삭제</button></span></h3>
+        <div class="prog" style="margin-bottom:8px"><i id="jd-prog"></i></div>
+        <div id="jd-stats" class="stats" style="margin-bottom:8px"></div>
+        <canvas id="loss" hidden></canvas>
+        <div id="jd-table" style="max-height:260px;overflow:auto;margin-bottom:8px"></div>
+        <pre class="log" id="jd-log"></pre>
+      </div>
+    </div>
+  </aside>
+</main>
+</div>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const S = {state: null, ds: null, ep: null, detail: null, filter: 'all', job: null, jobData: null, pred: null, cam: null};
+const COLORS = ['#5b9dff', '#e76624', '#b07cf0', '#3fb68b', '#e5a93d'];
+
+function toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = kind || ''; t.title = msg; }
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt); const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function act(fn, ok) { try { const r = await fn(); if (ok) toast(ok, 'good'); return r; } catch (e) { toast(e.message, 'err'); } }
+const fmt = (v, d = 1) => v === null || v === undefined ? '–' : (typeof v === 'number' ? v.toFixed(d) : String(v));
+const pct = v => v === null || v === undefined ? '–' : (v * 100).toFixed(0) + '%';
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+
+// ---------------------------------------------------------------- state
+async function refresh() {
+  const st = await api('/api/state'); S.state = st; S.ds = st.dataset;
+  $('#gputxt').textContent = st.gpu; $('#gpupill').className = 'pill' + (st.gpu.includes('GPU 없음') ? '' : ' ok');
+  if (S.ds && !$('#dspath').value) $('#dspath').value = S.ds.root;
+  fillModels(); renderAdapters(); renderEpisodes(); renderSettings(); renderJobs(st.jobs, st.running);
+}
+function fillModels() {
+  const st = S.state, opts = st.models.map(m => `<option>${esc(m)}</option>`).join('');
+  for (const id of ['#p-model', '#tr-model']) {
+    const el = $(id), cur = el.value; el.innerHTML = opts || '<option value="">(models/ 에 모델 없음)</option>';
+    if (st.models.includes(cur)) el.value = cur;
+  }
+  const a = $('#p-adapter'), cur = a.value;
+  a.innerHTML = '<option value="">없음 (제로샷)</option>' + st.adapters.map(x =>
+    `<option value="${esc(x.name)}">${esc(x.name)}${x.stopped ? ' (중간 저장)' : ''}</option>`).join('');
+  if (st.adapters.some(x => x.name === cur)) a.value = cur;
+}
+function renderAdapters() {
+  const ads = S.state.adapters;
+  $('#adapters').innerHTML = ads.length ? '<table><tr><th>이름</th><th>기본 모델</th><th class="n">step</th><th class="n">프레임</th></tr>' +
+    ads.map(a => `<tr><td>${esc(a.name)}${a.stopped ? ' <span class="tag">중간</span>' : ''}</td><td>${esc(a.base_model.split('/').pop())}</td>
+    <td class="n">${a.optimizer_steps ?? ''}</td><td class="n">${a.frames ?? ''}</td></tr>`).join('') + '</table>' : '아직 없습니다.';
+}
+function renderSettings() {
+  const ds = S.ds; if (!ds) return;
+  const st = S.state.settings || {};
+  if (document.activeElement !== $('#task')) $('#task').value = st.task || '';
+  if (document.activeElement !== $('#steps')) $('#steps').value = (st.steps || []).join('\n');
+  $('#task').placeholder = ds.episodes[0]?.task || '';
+  $('#cam').innerHTML = ds.cams.map(c => `<option ${c === (st.cam || ds.default_cam) ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  if (document.activeElement !== $('#valfrac')) $('#valfrac').value = ds.split.val_frac;
+  if (document.activeElement !== $('#seed')) $('#seed').value = ds.split.seed;
+  const nv = ds.episodes.filter(e => e.split === 'val').length;
+  $('#splitinfo').textContent = `학습 ${ds.episodes.length - nv} · 검증 ${nv}`;
+  $('#importsucc').hidden = !ds.success_key; if (ds.success_key) $('#importsucc').textContent = `데이터의 "${ds.success_key}" 가져오기`;
+  const lab = e => e.success !== null && e.success !== undefined;
+  const tr = ds.episodes.filter(e => e.split === 'train' && lab(e)).length, va = ds.episodes.filter(e => e.split === 'val' && lab(e)).length;
+  $('#trainavail').textContent = `라벨된 학습 ${tr} · 검증 ${va} 에피소드`;
+}
+
+// ---------------------------------------------------------------- episodes
+function epTags(e) {
+  let t = '';
+  if (e.success === true) t += '<span class="tag ok">성공</span>';
+  else if (e.success === false) t += `<span class="tag bad">실패${e.final !== null && e.final !== undefined ? ' ' + Math.round(e.final) + '%' : ''}</span>`;
+  if (e.split === 'val') t += ' <span class="tag val">검증</span>';
+  return t;
+}
+function renderEpisodes() {
+  const ds = S.ds;
+  if (!ds) { $('#eps').innerHTML = '<div class="empty">데이터셋을 불러오세요</div>'; return; }
+  const f = S.filter, list = ds.episodes.filter(e => f === 'all' || (f === 'none' && (e.success === null || e.success === undefined))
+    || (f === 'ok' && e.success === true) || (f === 'bad' && e.success === false) || (f === 'val' && e.split === 'val'));
+  const labeled = ds.episodes.filter(e => e.success !== null && e.success !== undefined).length;
+  $('#epcount').textContent = `${labeled}/${ds.episodes.length} 라벨`;
+  $('#eps').innerHTML = list.map(e => `<div class="ep ${e.i === S.ep ? 'on' : ''}" data-i="${e.i}">
+    <span class="n">#${e.i}</span><span class="d">${e.dur.toFixed(1)}s${e.subtasks ? ' · ' + e.subtasks + '단계' : ''}</span><span>${epTags(e)}</span></div>`).join('')
+    || '<div class="empty">해당 에피소드 없음</div>';
+}
+$('#eps').onclick = ev => { const d = ev.target.closest('.ep'); if (d) openEp(+d.dataset.i); };
+$('#filters').onclick = ev => { const b = ev.target.closest('button'); if (!b) return;
+  S.filter = b.dataset.f; $$('#filters button').forEach(x => x.classList.toggle('on', x === b)); renderEpisodes(); };
+
+async function openEp(i, keepPred) {
+  const d = await act(() => api('/api/episode?ep=' + i)); if (!d) return;
+  const first = S.ep !== i; S.ep = i; S.detail = d;
+  $('#noep').hidden = true; $('#epview').hidden = false;
+  $('#eptitle').textContent = `에피소드 #${i}`; $('#eptask').textContent = d.task ? '· ' + d.task : '';
+  const cams = Object.keys(d.cams), want = S.cam && cams.includes(S.cam) ? S.cam : ((S.state.settings || {}).cam || S.ds.default_cam);
+  $('#camsel').innerHTML = cams.map(c => `<option ${c === want ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  if (first) setVideo(); renderLabel();
+  const ps = $('#predsel'), cur = keepPred ? ps.value : '';
+  ps.innerHTML = d.predictions.length ? d.predictions.map((p, k) => `<option value="${k}">${esc(p.label)}</option>`).join('')
+    : '<option value="">예측 없음: 예측 탭에서 실행하세요</option>';
+  if (cur && +cur < d.predictions.length) ps.value = cur;
+  renderPredInfo(); drawChart(); renderEpisodes();
+  document.querySelector('.ep.on')?.scrollIntoView({block: 'nearest'});
+}
+function setVideo() {
+  const c = S.detail.cams[$('#camsel').value]; S.cam = $('#camsel').value;
+  const v = $('#vid'); v.src = c.url; v.dataset.off = c.offset;
+  v.onloadedmetadata = () => { v.currentTime = c.offset + 0.001; };
+}
+$('#camsel').onchange = setVideo;
+const vid = $('#vid');
+function tEp() { return Math.max(0, vid.currentTime - (+vid.dataset.off || 0)); }
+vid.ontimeupdate = () => {
+  const dur = S.detail?.duration || 0;
+  if (tEp() >= dur && !vid.paused) { vid.pause(); vid.currentTime = (+vid.dataset.off) + dur - 0.02; }
+  $('#tnow').textContent = tEp().toFixed(2) + ' s'; drawChart();
+};
+vid.onclick = () => vid.paused ? playEp() : vid.pause();
+function playEp() { if (tEp() >= (S.detail?.duration || 0) - 0.05) vid.currentTime = +vid.dataset.off; vid.play(); }
+function seek(t) { vid.currentTime = (+vid.dataset.off || 0) + Math.max(0, Math.min(t, (S.detail?.duration || 0) - 0.02)); }
+
+function renderLabel() {
+  const l = S.detail?.label || {};
+  $('#labelep').textContent = S.ep === null ? '' : `#${S.ep} · ${S.detail.split === 'val' ? '검증' : '학습'} 세트`;
+  $('#b-ok').classList.toggle('on', l.success === true); $('#b-bad').classList.toggle('on', l.success === false);
+  $('#b-none').classList.toggle('on', l.success === undefined || l.success === null);
+  if (document.activeElement !== $('#finalp')) $('#finalp').value = l.final_progress ?? '';
+  if (document.activeElement !== $('#note')) $('#note').value = l.note || '';
+}
+async function setLabel(body, msg) {
+  if (S.ep === null) return toast('에피소드를 먼저 고르세요', 'err');
+  const r = await act(() => api('/api/label', {ep: S.ep, ...body}), msg); if (!r) return;
+  const e = S.ds.episodes.find(x => x.i === S.ep); e.success = r.label.success ?? null; e.final = r.label.final_progress ?? null; e.note = r.label.note || '';
+  await openEp(S.ep, true);
+}
+$('#b-ok').onclick = () => setLabel({success: true, final_progress: null}, '성공으로 표시');
+$('#b-bad').onclick = () => setLabel({success: false}, '실패로 표시: 최종 진행도를 적으세요');
+$('#b-none').onclick = () => setLabel({success: null, final_progress: null}, '라벨 지움');
+$('#finalp').onchange = () => setLabel({final_progress: $('#finalp').value === '' ? null : +$('#finalp').value}, '최종 진행도 저장');
+$('#note').onchange = () => setLabel({note: $('#note').value}, '메모 저장');
+$('#bulkok').onclick = async () => { const r = await act(() => api('/api/label_bulk', {episodes: 'all', success: true, only_unlabeled: true}));
+  if (r) { toast(`${r.changed}개 에피소드를 성공으로 표시`, 'good'); await refresh(); if (S.ep !== null) openEp(S.ep, true); } };
+$('#importsucc').onclick = async () => { const r = await act(() => api('/api/import_success', {}));
+  if (r) { toast(`${r.changed}개 에피소드의 성공 여부를 "${r.key}" 에서 가져옴`, 'good'); await refresh(); if (S.ep !== null) openEp(S.ep, true); } };
+$('#savesettings').onclick = async () => {
+  const ok = await act(async () => { await api('/api/settings', {task: $('#task').value, steps: $('#steps').value, cam: $('#cam').value});
+    await api('/api/split', {val_frac: +$('#valfrac').value, seed: +$('#seed').value}); return true; }, '저장했습니다');
+  if (ok) { await refresh(); if (S.ep !== null) openEp(S.ep, true); }
+};
+
+// ---------------------------------------------------------------- chart
+function renderPredInfo() {
+  const d = S.detail, p = d?.predictions[+$('#predsel').value];
+  if (!p) { $('#predinfo').innerHTML = ''; return; }
+  const m = p.metrics || {}, gt = d.truth ? d.truth.progress[d.truth.progress.length - 1] : null;
+  $('#predinfo').innerHTML = `예측 최종 진행도 <b>${fmt(p.progress[p.progress.length - 1], 0)}%</b>` +
+    (gt !== null ? ` (정답 ${fmt(gt, 0)}%)` : '') + ` · 성공 판정 <b>${p.success === null || p.success === undefined ? '–' : p.success ? '성공' : '미완료/실패'}</b>` +
+    (m.success_gt !== undefined ? (m.success_ok ? ' ✓' : ' ✗') : '') +
+    ` · MAE ${fmt(m.mae)} · 시간순 상관(VOC) ${fmt(m.voc, 2)}<br><span class="mono" style="opacity:.75">${esc((p.raw || '').slice(0, 300))}</span>`;
+}
+$('#predsel').onchange = () => { renderPredInfo(); drawChart(); };
+function setupCanvas(cv, h) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth;
+  cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, w, h];
+}
+const PAD = {l: 38, r: 10, t: 12, b: 24};
+function drawChart() {
+  const d = S.detail; if (!d) return;
+  const cv = $('#chart'), [g, w, h] = setupCanvas(cv, 240), dur = d.duration || 1;
+  const X = t => PAD.l + (w - PAD.l - PAD.r) * t / dur, Y = p => PAD.t + (h - PAD.t - PAD.b) * (1 - p / 100);
+  g.clearRect(0, 0, w, h); g.font = '11px system-ui'; g.lineWidth = 1;
+  for (let p = 0; p <= 100; p += 25) { g.strokeStyle = '#222a36'; g.beginPath(); g.moveTo(PAD.l, Y(p)); g.lineTo(w - PAD.r, Y(p)); g.stroke();
+    g.fillStyle = '#8793a6'; g.textAlign = 'right'; g.fillText(p + '%', PAD.l - 6, Y(p) + 4); }
+  g.textAlign = 'center'; const step = dur > 60 ? 10 : dur > 20 ? 5 : dur > 8 ? 2 : 1;
+  for (let t = 0; t <= dur + 1e-6; t += step) g.fillText(t.toFixed(0) + 's', X(t), h - 6);
+  // subtask boundaries
+  for (const s of d.subtasks || []) { g.strokeStyle = '#3a4557'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(s.start), PAD.t); g.lineTo(X(s.start), h - PAD.b); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#8793a6'; g.textAlign = 'left'; g.fillText(s.label, X(s.start) + 3, PAD.t + 10); }
+  const legend = [];
+  if (d.truth) { line(g, d.truth.times, d.truth.progress, X, Y, '#c9d3e3', 2, false); legend.push(['#c9d3e3', '정답 (라벨)']); }
+  const k = +$('#predsel').value, p = d.predictions[k];
+  if (p) { line(g, p.times, p.progress, X, Y, COLORS[0], 2.5, true); legend.push([COLORS[0], '예측']);
+    if (p.success !== null && p.success !== undefined) { const t = p.times[p.times.length - 1];
+      g.fillStyle = p.success ? '#3fb68b' : '#ef6a6a'; g.beginPath(); g.arc(X(t), Y(p.progress[p.progress.length - 1]), 6, 0, 7); g.fill();
+      legend.push([p.success ? '#3fb68b' : '#ef6a6a', p.success ? '예측: 성공' : '예측: 미완료']); } }
+  // playhead
+  const t = tEp(); g.strokeStyle = '#e7ebf1'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(t), PAD.t); g.lineTo(X(t), h - PAD.b); g.stroke();
+  $('#legend').innerHTML = legend.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
+}
+function line(g, xs, ys, X, Y, color, width, dots) {
+  g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+  xs.forEach((x, i) => i ? g.lineTo(X(x), Y(ys[i])) : g.moveTo(X(x), Y(ys[i]))); g.stroke();
+  if (dots) { g.fillStyle = color; xs.forEach((x, i) => { g.beginPath(); g.arc(X(x), Y(ys[i]), 3, 0, 7); g.fill(); }); }
+}
+$('#chart').onclick = ev => { const cv = $('#chart'), r = cv.getBoundingClientRect(), dur = S.detail?.duration || 0;
+  seek((ev.clientX - r.left - PAD.l) / (r.width - PAD.l - PAD.r) * dur); };
+window.onresize = () => { drawChart(); if (S.jobData) drawLoss(S.jobData); };
+
+// ---------------------------------------------------------------- predict / train
+$('#p-mode').onchange = () => { $('#p-pointsw').hidden = $('#p-mode').value !== 'online'; };
+$('#p-adapter').onchange = () => { const a = S.state.adapters.find(x => x.name === $('#p-adapter').value);
+  if (a) { if (a.frames) $('#p-frames').value = a.frames; if (a.side) $('#p-side').value = a.side;
+    const base = (a.base_model || '').split('/').pop(); if (S.state.models.includes(base)) $('#p-model').value = base; } };
+async function predict(episodes) {
+  if (!S.ds) return toast('데이터셋을 먼저 불러오세요', 'err');
+  if (episodes === 'this' && S.ep === null) return toast('에피소드를 먼저 고르세요', 'err');
+  const r = await act(() => api('/api/predict', {model: $('#p-model').value, adapter: $('#p-adapter').value, episodes, ep: S.ep,
+    frames: +$('#p-frames').value, side: +$('#p-side').value, mode: $('#p-mode').value, points: +$('#p-points').value,
+    load_4bit: $('#p-4bit').checked, cam: S.cam}), '예측 작업을 시작했습니다');
+  if (r) { S.job = r.id; await pollJobs(); }
+}
+$('#p-this').onclick = () => predict('this'); $('#p-val').onclick = () => predict('labeled_val'); $('#p-all').onclick = () => predict('all');
+$('#tr-start').onclick = async () => {
+  if (!S.ds) return toast('데이터셋을 먼저 불러오세요', 'err');
+  const r = await act(() => api('/api/train', {model: $('#tr-model').value, name: $('#tr-name').value, epochs: +$('#tr-epochs').value,
+    windows: +$('#tr-windows').value, frames: +$('#tr-frames').value, side: +$('#tr-side').value, lr: +$('#tr-lr').value,
+    grad_accum: +$('#tr-accum').value, r: +$('#tr-r').value, alpha: +$('#tr-alpha').value, val_every: +$('#tr-valevery').value,
+    load_4bit: $('#tr-4bit').checked, overwrite: $('#tr-overwrite').checked}), '학습을 시작했습니다');
+  if (r) { S.job = r.id; showTab('jobs'); await pollJobs(); }
+};
+
+// ---------------------------------------------------------------- jobs
+const STATE_KO = {starting: '시작', loading: '모델 로딩', running: '실행 중', done: '완료', stopped: '중지됨', failed: '실패'};
+function renderJobs(jobs, running) {
+  const pill = $('#jobpill'), rj = jobs.find(j => j.id === running);
+  pill.hidden = !rj; if (rj) { pill.className = 'pill run'; $('#jobtxt').textContent = `${rj.kind === 'train' ? '학습' : '예측'} ${rj.done}/${rj.total || '?'}`; }
+  $('#jobs').innerHTML = jobs.length ? jobs.map(j => `<div class="job ${j.id === S.job ? 'on' : ''}" data-id="${esc(j.id)}">
+    <span class="n">${j.kind === 'train' ? '학습' : '예측'} · ${esc(j.name)}</span>
+    <span class="tag ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'bad' : ['running', 'loading', 'starting'].includes(j.state) ? 'run' : ''}">${STATE_KO[j.state] || j.state}</span>
+    <span class="t">${esc(j.id.slice(0, 15))} · ${j.kind === 'train' ? `step ${j.done}/${j.total}${j.loss != null ? ' · loss ' + j.loss : ''}` : `${j.done}/${j.total} 에피소드 · ${j.mode === 'online' ? '실시간' : '전체'}`}</span></div>`).join('')
+    : '작업이 없습니다.';
+}
+$('#jobs').onclick = ev => { const d = ev.target.closest('.job'); if (d) { S.job = d.dataset.id; pollJobs(); } };
+async function pollJobs() {
+  const st = await api('/api/jobs').catch(() => null); if (!st) return;
+  const wasRunning = S.state?.running; S.state.jobs = st.jobs; S.state.running = st.running; renderJobs(st.jobs, st.running);
+  if (S.job) await showJob(S.job);
+  if (wasRunning && !st.running) { await refresh(); if (S.ep !== null) openEp(S.ep, false); }
+}
+async function showJob(id) {
+  const d = await api('/api/job?id=' + encodeURIComponent(id)).catch(() => null);
+  if (!d) { $('#jobdetail').hidden = true; return; }
+  S.jobData = d; $('#jobdetail').hidden = false;
+  $('#jd-title').textContent = `${d.kind === 'train' ? '학습' : '예측'} · ${d.name}`;
+  $('#jd-state').textContent = STATE_KO[d.state] || d.state;
+  const live = ['running', 'loading', 'starting'].includes(d.state);
+  $('#jd-stop').disabled = !live; $('#jd-del').disabled = live;
+  $('#jd-prog').style.width = (d.total ? 100 * d.done / d.total : 0) + '%';
+  const log = $('#jd-log'), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 10;
+  log.textContent = d.log; if (atEnd) log.scrollTop = log.scrollHeight;
+  if (d.kind === 'train') {
+    const m = d.metrics || [], last = m[m.length - 1] || {}, vl = m.filter(x => x.val_loss != null);
+    $('#jd-stats').innerHTML = stat('step', `${d.done}/${d.total}`) + stat('loss', fmt(last.loss, 3)) +
+      stat('val loss', fmt(vl.length ? vl[vl.length - 1].val_loss : null, 3)) + stat('남은 시간', d.eta != null ? (d.eta / 60).toFixed(0) + '분' : '–');
+    $('#loss').hidden = false; drawLoss(d);
+    $('#jd-table').innerHTML = d.adapter ? `<div class="note">어댑터: <span class="mono">${esc(d.adapter)}</span> → 예측 탭의 LoRA 어댑터에서 고르세요.</div>` : '';
+  } else {
+    $('#loss').hidden = true;
+    const ev = d.evaluation || {}, s = ev.summary || {}, show = s.val || s.all;
+    $('#jd-stats').innerHTML = show ? stat('진행도 MAE', fmt(show.mae) + '%p') + stat('최종 오차', fmt(show.final_err) + '%p') +
+      stat('VOC', fmt(show.voc, 2)) + stat('성공 정확도', pct(show.success_acc)) : '';
+    const rows = ev.rows || [];
+    $('#jd-table').innerHTML = rows.length ? '<table><tr><th>#</th><th>세트</th><th class="n">예측 최종</th><th class="n">MAE</th><th class="n">VOC</th><th>성공</th><th class="n">초</th></tr>' +
+      rows.map(r => `<tr class="click" data-ep="${r.ep}"><td>${r.ep}</td><td>${r.split === 'val' ? '검증' : '학습'}</td><td class="n">${fmt(r.pred_final, 0)}</td>
+      <td class="n">${fmt(r.mae)}</td><td class="n">${fmt(r.voc, 2)}</td><td>${r.pred_success == null ? '–' : r.pred_success ? '성공' : '미완료'}${r.success_ok === undefined ? '' : r.success_ok ? ' ✓' : ' ✗'}</td>
+      <td class="n">${fmt(r.seconds, 0)}</td></tr>`).join('') + '</table>' +
+      (s.val && s.all ? `<div class="note" style="margin-top:6px">위 요약은 검증 세트 기준 (전체 MAE ${fmt(s.all.mae)}, 성공 정확도 ${pct(s.all.success_acc)}).</div>` : '') : '';
+  }
+  renderJobs(S.state.jobs, S.state.running);
+}
+const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+$('#jd-table').onclick = ev => { const tr = ev.target.closest('tr[data-ep]'); if (tr) openEp(+tr.dataset.ep); };
+$('#jd-stop').onclick = () => act(() => api('/api/stop', {id: S.job}), '중지 요청: 현재 단계를 마치고 멈춥니다 (학습은 어댑터를 저장)');
+$('#jd-del').onclick = async () => { if (await act(() => api('/api/delete_job', {id: S.job}), '삭제했습니다')) { S.job = null; $('#jobdetail').hidden = true; pollJobs(); } };
+function drawLoss(d) {
+  const cv = $('#loss'); if (cv.hidden) return; const [g, w, h] = setupCanvas(cv, 170), m = d.metrics || [];
+  g.clearRect(0, 0, w, h); if (!m.length) return;
+  const vals = m.flatMap(x => [x.loss, x.val_loss].filter(v => v != null)), hi = Math.max(...vals) * 1.05, lo = 0;
+  const N = Math.max(d.total || 1, m[m.length - 1].step), P = {l: 36, r: 8, t: 8, b: 18};
+  const X = s => P.l + (w - P.l - P.r) * s / N, Y = v => P.t + (h - P.t - P.b) * (1 - (v - lo) / (hi - lo || 1));
+  g.font = '10px system-ui'; g.fillStyle = '#8793a6'; g.textAlign = 'right';
+  for (let k = 0; k <= 2; k++) { const v = lo + (hi - lo) * k / 2; g.fillText(v.toFixed(2), P.l - 4, Y(v) + 3);
+    g.strokeStyle = '#222a36'; g.beginPath(); g.moveTo(P.l, Y(v)); g.lineTo(w - P.r, Y(v)); g.stroke(); }
+  line(g, m.map(x => x.step), m.map(x => x.loss), X, Y, COLORS[0], 1.5, false);
+  const v = m.filter(x => x.val_loss != null); if (v.length) line(g, v.map(x => x.step), v.map(x => x.val_loss), X, Y, COLORS[1], 2, true);
+  g.textAlign = 'left'; g.fillStyle = COLORS[0]; g.fillText('train loss', P.l + 4, P.t + 10); g.fillStyle = COLORS[1]; g.fillText('val loss', P.l + 70, P.t + 10);
+}
+
+// ---------------------------------------------------------------- tabs, keys, start
+function showTab(t) { $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  $$('.pane').forEach(p => p.hidden = p.id !== 't-' + t); if (t === 'jobs') pollJobs(); }
+$('#tabs').onclick = ev => { const b = ev.target.closest('button'); if (b) showTab(b.dataset.t); };
+$('#loadbtn').onclick = async () => { const r = await act(() => api('/api/load', {path: $('#dspath').value.trim()}));
+  if (r) { toast(`${r.name}: 에피소드 ${r.episodes.length}개 (${r.version})`, 'good'); S.ep = null; $('#epview').hidden = true; $('#noep').hidden = false; await refresh(); } };
+$('#dspath').onkeydown = ev => { if (ev.key === 'Enter') $('#loadbtn').click(); };
+document.onkeydown = ev => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) || !S.detail) return;
+  const vis = [...document.querySelectorAll('#eps .ep')].map(x => +x.dataset.i), k = vis.indexOf(S.ep), fps = S.ds.fps;
+  if (ev.key === ' ') { ev.preventDefault(); vid.paused ? playEp() : vid.pause(); }
+  else if (ev.key === 'ArrowLeft') { ev.preventDefault(); vid.pause(); seek(tEp() - (ev.shiftKey ? 10 : 1) / fps); }
+  else if (ev.key === 'ArrowRight') { ev.preventDefault(); vid.pause(); seek(tEp() + (ev.shiftKey ? 10 : 1) / fps); }
+  else if (ev.key === 'ArrowUp' && k > 0) { ev.preventDefault(); openEp(vis[k - 1]); }
+  else if (ev.key === 'ArrowDown' && k < vis.length - 1) { ev.preventDefault(); openEp(vis[k + 1]); }
+  else if (ev.key === '1') $('#b-ok').click(); else if (ev.key === '2') $('#b-bad').click(); else if (ev.key === '0') $('#b-none').click();
+};
+setInterval(() => { if (S.state?.running || ($('#t-jobs').hidden === false && S.job)) pollJobs(); }, 2000);
+refresh().catch(e => toast(e.message, 'err'));
+</script>
+</body></html>
